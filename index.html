@@ -84,6 +84,23 @@
   #songBox { display: none; flex-direction: column; align-items: center; gap: 10px; margin-top: -14px; }
   #songBox.show { display: flex; animation: fadeIn .6s ease; }
   @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } }
+  #spotify {
+    pointer-events: auto; display: inline-flex; align-items: center; gap: 8px;
+    font-size: 21px; font-weight: 900; color: #fff; text-decoration: none;
+    background: #1db954; padding: 15px 30px; border-radius: 999px;
+    box-shadow: 0 0 26px rgba(29,185,84,.75), 0 5px 0 #138a3d;
+    animation: hum 2.4s ease-in-out infinite;
+  }
+  #spotify::after { content: "Spotify"; font-size: 13px; font-weight: 800; opacity: .9; background: rgba(0,0,0,.22); padding: 3px 8px; border-radius: 999px; }
+  #spotify:active { transform: translateY(3px); box-shadow: 0 0 26px rgba(29,185,84,.75), 0 2px 0 #138a3d; }
+  #ytShow {
+    pointer-events: auto; font: inherit; font-size: 15px; font-weight: 700; color: #fff;
+    background: none; border: none; text-decoration: underline; text-underline-offset: 3px; opacity: .9; padding: 6px;
+    text-shadow: 0 1px 4px rgba(0,0,0,.3);
+  }
+  #songHint, #songSlot, #ytLink { display: none; }
+  #songBox.yt #spotify, #songBox.yt #ytShow { display: none; }
+  #songBox.yt #songHint, #songBox.yt #songSlot, #songBox.yt #ytLink { display: block; }
   #songHint { font-size: 18px; font-weight: 800; color: #fff; text-shadow: 0 0 10px rgba(255,120,170,.9), 0 2px 0 rgba(150,40,90,.4); }
   #songSlot {
     width: min(78vw, 300px); aspect-ratio: 16 / 9; min-height: 200px; border-radius: 14px;
@@ -125,7 +142,10 @@
   <div id="photoWrap"><img src="mi.jpg" alt=""></div>
   <div id="msg"></div>
   <div id="songBox">
-    <div id="songHint">Pritisni ▶ za našu pesmu 🎵</div>
+    <!-- SPOTIFY LINK: replace with the exact track link (Spotify → ⋯ → Share → Copy link) -->
+    <a id="spotify" href="https://open.spotify.com/track/1qyX6wL8WdMr08NNQ6tyqQ" target="_blank" rel="noopener">▶ Pusti našu pesmu</a>
+    <button id="ytShow">ili na YouTube-u</button>
+    <div id="songHint">Pritisni ▶ 🎵</div>
     <div id="songSlot"></div>
     <a id="ytLink" href="https://youtu.be/DUGHmp2xyc0" target="_blank" rel="noopener">ne radi? otvori na YouTube-u</a>
   </div>
@@ -235,7 +255,7 @@ window.onYouTubeIframeAPIReady = function () {
     events: {
       onReady: () => { ytReady = true; },
       onStateChange: (e) => {
-        if (e.data === 1) { songStarted = true; hidePlayer(); }
+        if (e.data === 1) { songStarted = true; hidePlayer(); songBox.classList.remove("show"); }
       },
       onError: () => { ytFailed = true; if (songBox.classList.contains("show")) songBox.classList.add("failed"); },
     },
@@ -246,14 +266,16 @@ window.onYouTubeIframeAPIReady = function () {
   s.src = "https://www.youtube.com/iframe_api";
   document.head.appendChild(s);
 })();
+/* Song at the end: a big Spotify button (opens the Spotify app, where she's signed in to Premium = no ads).
+   Backup: "ili na YouTube-u" reveals the YouTube player in a card. */
 function hidePlayer() {
-  songBox.classList.remove("show");
+  songBox.classList.remove("yt");
   document.getElementById("end").classList.remove("withPlayer");
   ytwrap.classList.remove("visible");
   Object.assign(ytwrap.style, { left: "0px", top: "", bottom: "0px", width: "320px", height: "200px" });
 }
 function showPlayer() {
-  songBox.classList.add("show");
+  songBox.classList.add("yt");
   document.getElementById("end").classList.add("withPlayer");
   if (ytFailed || !ytReady) songBox.classList.add("failed");
   setTimeout(() => { // wait for the photo to finish shrinking before placing the player
@@ -263,14 +285,11 @@ function showPlayer() {
     ytwrap.classList.add("visible");
   }, 50);
 }
-const FORCE_FALLBACK = new URLSearchParams(location.search).has("tap"); // ?tap simulates iPhone blocking auto-play (testing)
-function startSong() {
-  if (songStarted) return; // already playing: never restart or cut it
-  if (ytReady && player && !FORCE_FALLBACK) {
-    try { player.unMute(); player.setVolume(100); player.playVideo(); } catch (e) {}
-  }
-  setTimeout(() => { if (!songStarted) showPlayer(); }, 1500);
-}
+function showSongButtons() { songBox.classList.add("show"); }
+document.getElementById("ytShow").addEventListener("click", () => {
+  showPlayer();
+  if (ytReady && player) { try { player.unMute(); player.playVideo(); } catch (e) {} }
+});
 window.addEventListener("resize", () => { if (ytwrap.classList.contains("visible")) showPlayer(); });
 
 /* ---------- game data ---------- */
@@ -849,7 +868,7 @@ againBtn.addEventListener("click", () => {
   againBtn.classList.remove("show");
   photoWrap.classList.remove("show");
   msgEl.textContent = "";
-  if (!songStarted) hidePlayer();
+  hidePlayer(); songBox.classList.remove("show");
   monster = null; proj = null; lightning = null;
   particles = []; rings = []; orbiters = []; floaters = []; rain = [];
   charge = 0; swirlRate = 0; touching = false; shake = 0; flash = 0.3;
@@ -864,7 +883,7 @@ function updateVictory(dt) {
   if (Math.random() < dt * 3) particles.push({ x: rand(0, W), y: H + 10, vx: rand(-10, 10), vy: -rand(30, 70) * S, life: 0, max: 7, c: "#bfe3ff", s: rand(2, 5) * S, g: 0 });
   if (endStep === 0 && victoryT > 2.4) {
     endStep = 1; photoWrap.classList.add("show"); sfx.sparkle();
-    startSong(); // song starts as the photo appears and plays to the end
+    showSongButtons(); // Spotify button appears with the photo
   }
   if (endStep === 1 && victoryT > 4.0) {
     endStep = 2; let i = 0;
